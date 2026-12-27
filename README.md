@@ -1,3 +1,5 @@
+![protocol-broker-stream](assets/banner.png)
+
 # protocol-broker-stream
 
 Flow-controlled streaming companion for
