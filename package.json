@@ -36,5 +36,10 @@
   "license": "MIT",
   "engines": {
     "node": ">=20"
-  }
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ohavben/protocol-broker-stream.git"
+  },
+  "homepage": "https://github.com/ohavben/protocol-broker-stream#readme"
 }
