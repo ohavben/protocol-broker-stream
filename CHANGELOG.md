@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0 — release candidate (unreleased)
+## 0.1.0 — release candidate (2026-12-28)
 
 Hardening pass on the initial implementation. Not yet published; peer-depends on `protocol-broker`, which must reach the registry first.
 

@@ -41,5 +41,17 @@
     "type": "git",
     "url": "git+https://github.com/ohavben/protocol-broker-stream.git"
   },
-  "homepage": "https://github.com/ohavben/protocol-broker-stream#readme"
+  "homepage": "https://github.com/ohavben/protocol-broker-stream#readme",
+  "author": "Ohav Ben Yanai",
+  "keywords": [
+    "rpc",
+    "streaming",
+    "backpressure",
+    "messageport",
+    "worker",
+    "protocol"
+  ],
+  "bugs": {
+    "url": "https://github.com/ohavben/protocol-broker-stream/issues"
+  }
 }

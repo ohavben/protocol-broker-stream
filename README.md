@@ -1,4 +1,4 @@
-![protocol-broker-stream](assets/banner.png)
+![protocol-broker-stream](https://raw.githubusercontent.com/ohavben/protocol-broker-stream/main/assets/banner.png)
 
 # protocol-broker-stream
 
@@ -7,7 +7,7 @@ Flow-controlled streaming companion for
 RPC lifecycle + event data plane + sequence barrier + credit backpressure.
 
 - Peer-depends on `protocol-broker` (publish order: broker first).
-- 28 tests. Status: 0.1.0, hardened, not yet published.
+- 28 tests. Status: 0.1.0, hardened.
 
 ## Architecture
 
