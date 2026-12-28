@@ -2,10 +2,13 @@
 
 ## 0.1.0 — release candidate (2026-12-28)
 
-Hardening pass on the initial implementation. Not yet published; peer-depends on `protocol-broker`, which must reach the registry first.
+Hardening pass on the initial implementation (32 tests). Peer-depends on `protocol-broker`, which must reach the registry first.
 
 - Streaming companion: RPC lifecycle + event data plane + `totalChunks`
   sequence barrier (order-independent termination detection).
+- Producer credit-before-pull (fix-plan-6): generator is never advanced
+  beyond granted credit, not even by one lookahead item; window=1
+  pull-count and abort-while-parked regression tests.
 - Cumulative-watermark credit backpressure (`stream:credit {uptoSeq}`),
   idempotent under duplication/reordering; producer parks at window edge,
   consumer replenishes batched at half-window; credit emission failure fails

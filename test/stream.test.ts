@@ -518,3 +518,79 @@ describe("idle timeout + duplicate delivery", () => {
     client.dispose(); server.dispose();
   });
 });
+
+describe("credit before pull (fix-plan-6)", () => {
+  const tick = () => new Promise(r => setTimeout(r, 20));
+
+  it("window=1: generator pulls never exceed granted credit", async () => {
+    const { port1, port2 } = new MessageChannel();
+    const client = new ProtocolEndpoint<TestRpc, TestRpc, TestEvents>(new MessagePortTransport(port1));
+    const server = new ProtocolEndpoint<TestRpc, TestRpc, TestEvents>(new MessagePortTransport(port2));
+    let pulls = 0;
+    handleStream(server, "range", async function* ({ count }) {
+      for (let i = 0; i < count; i++) { pulls++; yield i; }
+    });
+    const stream = openStream(client, "range", { count: 3 }, { window: 1 });
+    await expect(stream.next()).resolves.toEqual({ value: 0, done: false });
+    await tick();
+    // One consumed -> credit granted upto 2 -> at most 2 pulls, never 3rd lookahead.
+    expect(pulls).toBeLessThanOrEqual(2);
+    await expect(stream.next()).resolves.toEqual({ value: 1, done: false });
+    await tick();
+    expect(pulls).toBeLessThanOrEqual(3);
+    await expect(stream.next()).resolves.toEqual({ value: 2, done: false });
+    await expect(stream.next()).resolves.toEqual({ value: undefined, done: true });
+    client.dispose(); server.dispose();
+  });
+
+  it("window=1 before any consumption: exactly one pull (no lookahead)", async () => {
+    const { port1, port2 } = new MessageChannel();
+    const client = new ProtocolEndpoint<TestRpc, TestRpc, TestEvents>(new MessagePortTransport(port1));
+    const server = new ProtocolEndpoint<TestRpc, TestRpc, TestEvents>(new MessagePortTransport(port2));
+    let pulls = 0;
+    handleStream(server, "range", async function* ({ count }) {
+      for (let i = 0; i < count; i++) { pulls++; yield i; }
+    });
+    const stream = openStream(client, "range", { count: 5 }, { window: 1 });
+    await tick();
+    expect(pulls).toBe(1);
+    await stream.return(undefined);
+    client.dispose(); server.dispose();
+  });
+
+  it("abort while producer parked on credit: generator cleaned up, no further pulls", async () => {
+    const { port1, port2 } = new MessageChannel();
+    const client = new ProtocolEndpoint<TestRpc, TestRpc, TestEvents>(new MessagePortTransport(port1));
+    const server = new ProtocolEndpoint<TestRpc, TestRpc, TestEvents>(new MessagePortTransport(port2));
+    let pulls = 0;
+    let cleaned = false;
+    handleStream(server, "range", async function* ({ count }) {
+      try {
+        for (let i = 0; i < count; i++) { pulls++; yield i; }
+      } finally { cleaned = true; }
+    });
+    const controller = new AbortController();
+    const stream = openStream(client, "range", { count: 100 }, { window: 1, signal: controller.signal });
+    await expect(stream.next()).resolves.toEqual({ value: 0, done: false });
+    await tick(); // producer emits seq 1 into queue, parks before pull 3
+    const pullsAtPark = pulls;
+    expect(pullsAtPark).toBeLessThanOrEqual(2);
+    controller.abort();
+    await expect(stream.next()).rejects.toMatchObject({ code: "ABORTED" });
+    await tick();
+    expect(cleaned).toBe(true);
+    expect(pulls).toBe(pullsAtPark);
+    client.dispose(); server.dispose();
+  });
+
+  it("exhausted producer at exact window boundary completes (done after credit)", async () => {
+    const { port1, port2 } = new MessageChannel();
+    const client = new ProtocolEndpoint<TestRpc, TestRpc, TestEvents>(new MessagePortTransport(port1));
+    const server = new ProtocolEndpoint<TestRpc, TestRpc, TestEvents>(new MessagePortTransport(port2));
+    handleStream(server, "range", async function* () { yield 42; });
+    const seen: number[] = [];
+    for await (const v of openStream(client, "range", { count: 1 }, { window: 1 })) seen.push(v);
+    expect(seen).toEqual([42]);
+    client.dispose(); server.dispose();
+  });
+});

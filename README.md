@@ -7,7 +7,7 @@ Flow-controlled streaming companion for
 RPC lifecycle + event data plane + sequence barrier + credit backpressure.
 
 - Peer-depends on `protocol-broker` (publish order: broker first).
-- 28 tests. Status: 0.1.0, hardened.
+- 32 tests. Status: 0.1.0, hardened.
 
 ## Architecture
 

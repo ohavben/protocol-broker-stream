@@ -290,6 +290,19 @@ export function handleStream<
       })();
       while (!ctx.signal.aborted) {
         if (creditError) throw creditError;
+        // Credit before pull: the generator must not be advanced beyond
+        // the receiver's granted window, not even by one lookahead item.
+        // Done detection therefore also waits for credit; the consumer
+        // grants an initial window and replenishes on consumption, so
+        // an exhausted producer is always eventually released.
+        while (seq >= grantedUpto && !ctx.signal.aborted) {
+          await Promise.race([
+            new Promise<void>(resolve => { wake = resolve; }),
+            aborted,
+          ]);
+          if (creditError) throw creditError;
+        }
+        if (ctx.signal.aborted) break;
         const pendingNext = iterator.next().then(value => ({ kind: "next" as const, value }));
         pendingNext.catch(() => {}); // abort may win the race; late rejection must not crash Node
         const outcome = await Promise.race([
@@ -299,15 +312,6 @@ export function handleStream<
         if (outcome.kind === "aborted") break;
         if (creditError) throw creditError;
         if (outcome.value.done) { exhausted = true; break; }
-
-        while (seq >= grantedUpto && !ctx.signal.aborted) {
-          await Promise.race([
-            new Promise<void>(resolve => { wake = resolve; }),
-            aborted,
-          ]);
-          if (creditError) throw creditError;
-        }
-        if (ctx.signal.aborted) break;
         // Increment before emit: on a synchronous transport the consumer's
         // credit replenishment can re-enter before emit returns, and the
         // producer credit bound is seq + windowSize.
