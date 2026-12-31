@@ -593,4 +593,27 @@ describe("credit before pull (fix-plan-6)", () => {
     expect(seen).toEqual([42]);
     client.dispose(); server.dispose();
   });
+
+  it("stream correlation ID is a secure UUID over MessageChannel", async () => {
+    const { port1, port2 } = new MessageChannel();
+    const base = new MessagePortTransport(port1);
+    let captured: unknown;
+    const clientTransport: Transport = {
+      send: message => {
+        const m = message as { kind?: string; payload?: { streamId?: unknown } };
+        if (m.kind === "request" && m.payload?.streamId !== undefined) captured = m.payload.streamId;
+        return base.send(message);
+      },
+      onMessage: h => base.onMessage(h),
+      onClose: h => base.onClose(h),
+    };
+    const client = new ProtocolEndpoint<TestRpc, TestRpc, TestEvents>(clientTransport);
+    const server = new ProtocolEndpoint<TestRpc, TestRpc, TestEvents>(new MessagePortTransport(port2));
+    handleStream(server, "range", async function* () { yield 1; });
+    const seen: number[] = [];
+    for await (const v of openStream(client, "range", { count: 1 })) seen.push(v);
+    expect(seen).toEqual([1]);
+    expect(captured).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    client.dispose(); server.dispose();
+  });
 });

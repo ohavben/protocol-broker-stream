@@ -30,3 +30,15 @@
 ## Release recommendation
 
 This is a hardened release candidate, not an unconditional release approval. Run the full Vitest suite and CI/package installation against the published `protocol-broker@0.1.0` before publishing the stream package.
+
+## Release gate update (2026-12-31, local verification)
+
+- Secure UUID stream IDs applied locally; 33-test suite, typecheck, build,
+  pack dry-run and consumer smoke re-run locally before publication.
+- No lockfile committed; CI uses `npm install --no-audit --no-fund` on
+  Node 20/22. Optional: commit lockfile and switch CI to `npm ci`.
+- Final gate: publish `protocol-broker` first, verify it from the registry
+  in a clean consumer, then publish `protocol-broker-stream` and run a
+  combined consumer smoke.
+- Uncooperative producer `next()` cannot be forcibly stopped; generator
+  cleanup runs on exit paths the runtime can reach.

@@ -7,7 +7,7 @@ Flow-controlled streaming companion for
 RPC lifecycle + event data plane + sequence barrier + credit backpressure.
 
 - Peer-depends on `protocol-broker` (publish order: broker first).
-- 32 tests. Status: 0.1.0, hardened.
+- 33 tests. Status: 0.1.0 release candidate; final CI and registry checks required.
 
 ## Architecture
 
@@ -55,6 +55,9 @@ Why this shape:
   bounded by the window.
 - Duplicate chunks delivered exactly once, in order.
 - Duplicate producer `streamId` rejected `STREAM_EXISTS`.
+- Stream IDs are secure UUIDs (`crypto.randomUUID`, `getRandomValues`
+  UUIDv4 fallback; no `Math.random` fallback — `CRYPTO_UNAVAILABLE`
+  if no secure source exists).
 - Oversized chunk (endpoint `maxPayloadBytes`) fails its own stream
   `PAYLOAD_TOO_LARGE` instead of silently stalling credit.
 - Producer generator cleanup (`iterator.return()`) runs on every exit:
@@ -74,7 +77,7 @@ npm install protocol-broker protocol-broker-stream
 import { openStream, handleStream, type StreamRpc } from "protocol-broker-stream";
 
 type Rpc = {
-  range: StreamRpc<{ count: number }, number>;
+  range: StreamRpc<{ count: number }>;
 };
 
 // producer side
@@ -101,7 +104,8 @@ for await (const n of openStream(client, "range", { count: 100 }, { window: 16 }
 | `drainTimeoutMs` | 5000 | wait for trailing chunks after totalChunks |
 | `idleTimeoutMs` | 0 (off) | fail `STREAM_IDLE_TIMEOUT` if no chunk progress |
 
-Timeout `0` disables, consistently. All validated and clamped.
+Timeout `0` disables, consistently. Negative/non-finite values are
+rejected; large values are clamped to the timer range.
 
 ## Honest limits
 
@@ -110,7 +114,8 @@ Timeout `0` disables, consistently. All validated and clamped.
 - Binary chunks clone; chunk transfer lists are not wired yet.
 - One chunk type per stream contract key.
 - Endpoint dispose during drain does not instantly fail the consumer;
-  pass `signal` or rely on drain/idle timeouts.
+  pass `signal` or rely on drain/idle timeouts. Dispose cancels the
+  lifecycle RPC; trailing-chunk waiting is bounded by `drainTimeoutMs`.
 - JavaScript cannot forcibly stop uncooperative producer code whose
   `next()` never settles; producers should observe `ctx.signal`.
 - `AsyncQueue` bounding is enforced externally by credit flow control,

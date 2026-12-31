@@ -1,8 +1,22 @@
 # Changelog
 
+## 0.1.0 — release preparation (2026-12-29)
+
+- Secure UUID stream IDs: `crypto.randomUUID()` with `getRandomValues()`
+  UUIDv4 fallback; removed `Math.random`/Date fallback, throws
+  `CRYPTO_UNAVAILABLE` with no secure source. 33 tests.
+- CI: Node 20/22 matrix, build and `npm pack --dry-run` checks.
+  No lockfile committed; CI uses `npm install` (reproducibility caveat).
+- `CHANGELOG.md` included in published tarball.
+- README example type fix (`StreamRpc<{count:number}>`), secure-ID
+  guarantee, timeout/dispose wording.
+- Note: full Vitest and registry integration were not independently run
+  in the restricted build environment where this entry was prepared;
+  verified locally before publication (see RELEASE-HARDENING.md).
+
 ## 0.1.0 — release candidate (2026-12-28)
 
-Hardening pass on the initial implementation (32 tests). Peer-depends on `protocol-broker`, which must reach the registry first.
+Hardening pass on the initial implementation (32 tests at that point). Peer-depends on `protocol-broker`, which must reach the registry first.
 
 - Streaming companion: RPC lifecycle + event data plane + `totalChunks`
   sequence barrier (order-independent termination detection).
@@ -19,8 +33,8 @@ Hardening pass on the initial implementation (32 tests). Peer-depends on `protoc
   the stream; duplicate and already-delivered chunks are ignored; reorder
   storage remains bounded by the negotiated window.
 - Lifecycle RPC timeout disabled by default for long streams;
-  `drainTimeoutMs` validated; stream ID generation falls back in non-secure
-  contexts.
+  `drainTimeoutMs` validated; stream ID generation superseded by secure
+  UUIDs above.
 - MIT license metadata and LICENSE file included; workspace-local dependency
   removed from package metadata.
 - Chunk transfer lists not wired; binary chunks clone.

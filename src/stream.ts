@@ -26,6 +26,20 @@ export interface OpenStreamOptions {
   readonly window?: number;
 }
 
+function createStreamId(): string {
+  const c = globalThis.crypto as Crypto | undefined;
+  if (c && typeof c.randomUUID === "function") return c.randomUUID();
+  if (c && typeof c.getRandomValues === "function") {
+    const bytes = c.getRandomValues(new Uint8Array(16));
+    bytes[6] = (bytes[6]! & 0x0f) | 0x40; // version 4
+    bytes[8] = (bytes[8]! & 0x3f) | 0x80; // variant 10xx
+    const hex = [...bytes].map(b => b.toString(16).padStart(2, "0")).join("");
+    return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+  }
+  throw new BrokerError("CRYPTO_UNAVAILABLE",
+    "No secure random source (crypto.randomUUID/getRandomValues) for streamId generation.");
+}
+
 export function openStream<
   Out extends RpcContract, In extends RpcContract,
   Ev extends StreamEvents<Chunk> & EventContract,
@@ -36,9 +50,7 @@ export function openStream<
   options: OpenStreamOptions = {},
 ): AsyncIterableIterator<Chunk> {
   const streamEndpoint = endpoint as unknown as ProtocolEndpoint<Out, In, StreamEvents<Chunk>>;
-  const streamId = typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
-    ? crypto.randomUUID()
-    : `stream-${Date.now().toString(36)}-${Math.floor(Math.random() * 2 ** 48).toString(36)}`;
+  const streamId = createStreamId();
   const abort = new AbortController();
   const windowSize = options.window ?? 16;
   if (!Number.isInteger(windowSize) || windowSize < 1 || windowSize > 256) {
